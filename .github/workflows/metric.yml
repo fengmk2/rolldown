@@ -19,7 +19,7 @@ jobs:
   compile-time-and-binary-size:
     name: Compile Time and Binary Size
     if: github.repository == 'rolldown/rolldown'
-    runs-on: namespace-profile-linux-x64-default
+    runs-on: ubuntu-latest
     outputs:
       time: ${{ steps.run.outputs.COMPILE_TIME }}
       binary_size: ${{ steps.run.outputs.BINARY_SIZE }}
@@ -47,7 +47,7 @@ jobs:
   metric:
     name: Metric
     needs: [compile-time-and-binary-size]
-    runs-on: namespace-profile-linux-x64-default
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token

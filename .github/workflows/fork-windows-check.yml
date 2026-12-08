@@ -1,0 +1,30 @@
+# Fork-only workflow, not part of the upstream PR.
+# Runs the check that failed in the Vite+ "Check Windows target" step:
+# `variant RewriteSameSizeWithOldMtime is never constructed` on Windows.
+name: Fork Windows Check
+
+permissions: {}
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: cargo check -p rolldown (Windows, -D warnings)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: oxc-project/setup-rust@12a52e3caf7bac9d8b9ca550a82c425ed6343aee # v1.0.18
+        with:
+          cache-key: fork-windows-check
+          save-cache: false
+
+      - name: Check the rolldown crate and its tests
+        run: cargo check -p rolldown --all-targets --all-features --locked
+        env:
+          RUSTFLAGS: -D warnings
