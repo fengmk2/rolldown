@@ -234,6 +234,7 @@ impl BundleFactory {
       warnings: std::mem::take(&mut self.warnings),
       bundle_span,
       cache,
+      watch_minify_cache: None,
       _activity: crate::utils::build_activity::BuildActivity::enter(),
       close_hooks_completed: Arc::default(),
       persistent_cache: self.persistent_cache.clone(),

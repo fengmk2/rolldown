@@ -15,6 +15,16 @@ use sugar_path::SugarPath;
 
 #[cfg(feature = "experimental")]
 impl Bundler {
+  /// A watch task reuses the same output options for all of its builds.
+  /// See internal-docs/watch-mode/implementation.md.
+  pub fn enable_watch_minify_cache(&mut self) {
+    if !self.options().is_sourcemap_enabled()
+      && matches!(self.options().minify, rolldown_common::MinifyOptions::Enabled(_))
+    {
+      self.watch_minify_cache.get_or_insert_default();
+    }
+  }
+
   pub(crate) async fn with_cached_bundle<T>(
     &mut self,
     bundle_mode: BundleMode,
@@ -27,6 +37,7 @@ impl Bundler {
     }
     let cache = mem::take(&mut self.cache);
     let mut bundle = self.bundle_factory.create_bundle(bundle_mode, Some(cache))?;
+    bundle.watch_minify_cache = self.watch_minify_cache.take();
     // Do NOT `?` the build result here. The cache must be moved back into the
     // `Bundler` on every outcome; bailing on `Err` would drop `bundle` and leave
     // `Bundler::cache` at the `default()` (snapshot = None) that `mem::take`
@@ -34,6 +45,7 @@ impl Bundler {
     // See internal-docs/bundler-data-lifecycle/implementation.md ("Cache integrity on a failed build").
     let ret = with_fn(&mut bundle).await;
     self.cache = bundle.cache;
+    self.watch_minify_cache = bundle.watch_minify_cache;
     ret
   }
 

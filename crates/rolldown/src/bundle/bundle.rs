@@ -5,7 +5,7 @@ use super::super::{
   hmr::module_graph_delta::DevRowsView,
   module_loader::module_side_effects_overrides::apply_module_side_effects_overrides,
   stages::{
-    generate_stage::GenerateStage,
+    generate_stage::{GenerateStage, MinifiedChunks},
     link_stage::LinkStage,
     scan_stage::{NormalizedScanStageOutput, ScanStage, ScanStageOutput},
   },
@@ -47,6 +47,7 @@ pub struct Bundle<Fs: FileSystem + Clone + 'static = OsFileSystem> {
   pub(crate) plugin_driver: SharedPluginDriver,
   pub(crate) warnings: Vec<BuildDiagnostic>,
   pub(crate) cache: ScanStageCache,
+  pub(crate) watch_minify_cache: Option<Box<MinifiedChunks>>,
   pub(crate) bundle_span: tracing::Span,
   pub(crate) _activity: crate::utils::build_activity::BuildActivity,
   pub(crate) close_hooks_completed: Arc<AtomicBool>,
@@ -544,6 +545,7 @@ impl<Fs: FileSystem + Clone + 'static> Bundle<Fs> {
       &self.options,
       &self.plugin_driver,
       dev_rows.as_ref(),
+      self.watch_minify_cache.as_deref_mut(),
     )
     .generate(used_symbol_refs_builder)
     .await; // Notice we don't use `?` to break the control flow here.

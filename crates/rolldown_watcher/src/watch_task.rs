@@ -47,10 +47,11 @@ impl WatchTask {
       );
     }
 
-    let bundler = BundlerBuilder::default()
+    let mut bundler = BundlerBuilder::default()
       .with_options(config.options)
       .with_plugins(config.plugins)
       .build()?;
+    bundler.enable_watch_minify_cache();
 
     let options = Arc::clone(bundler.options());
     let watcher = options.watch.watcher.clone().unwrap_or_default();

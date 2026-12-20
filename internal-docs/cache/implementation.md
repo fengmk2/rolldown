@@ -19,7 +19,7 @@ and will drift; treat them as starting points.
 
 ## Cache inventory
 
-Counting types literally named `*Cache`, there are 14. Grouped by purpose:
+Grouped by purpose:
 
 ### 1. Incremental-build cache
 
@@ -295,6 +295,12 @@ debouncing.
 ### 7. Persistent scan cache (on disk)
 
 With `experimental.cache`, `PersistentScanCache` (`crates/rolldown/src/persistent_cache/mod.rs`) saves the result of the scan hooks of each module to disk and reuses it after a restart. It is separate from `ScanStageCache`. See [`../persistent-cache/implementation.md`](../persistent-cache/implementation.md).
+
+### 8. Watch-mode minification
+
+`MinifiedChunks` keeps successful ECMAScript minification results for one watch
+task, across full scans. [Watch mode](../watch-mode/implementation.md#minifying-unchanged-chunks)
+describes the input checks, retention limit and lifetime.
 
 ---
 
