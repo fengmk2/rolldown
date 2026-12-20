@@ -411,6 +411,8 @@ This matches the legacy watcher's approach (`with_cached_bundle`), where `watch_
 Each `WatchTask` enables a private minification cache on its `Bundler`. The task
 keeps the same output options across rebuilds. Each rebuild still scans, links,
 renders and calls the plugins. Only the ECMAScript minifier can skip work.
+Both full minification and `dce-only` (dead code elimination) use this stage.
+Disabling the stage also disables the cache.
 
 After the last `renderChunk` hook, a Rayon job looks up the preliminary filename
 and compares the full code and the flag that preserves import bindings. The code

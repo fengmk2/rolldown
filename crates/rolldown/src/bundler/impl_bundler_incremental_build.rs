@@ -19,7 +19,7 @@ impl Bundler {
   /// See internal-docs/watch-mode/implementation.md.
   pub fn enable_watch_minify_cache(&mut self) {
     if !self.options().is_sourcemap_enabled()
-      && matches!(self.options().minify, rolldown_common::MinifyOptions::Enabled(_))
+      && !matches!(self.options().minify, rolldown_common::MinifyOptions::Disabled)
     {
       self.watch_minify_cache.get_or_insert_default();
     }

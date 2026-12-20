@@ -80,7 +80,7 @@ impl ChunkMinifier {
     };
     // Property mangling also produces a cache that the caller must receive.
     let watch_cache = previous
-      .filter(|_| compress && minify_options.mangle_properties.is_none())
+      .filter(|_| minify_options.mangle_properties.is_none())
       .map(|chunks| Box::new(WatchMinifyCache::new(chunks)));
     Ok(Some(Self {
       compress,
