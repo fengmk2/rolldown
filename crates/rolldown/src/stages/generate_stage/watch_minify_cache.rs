@@ -92,10 +92,20 @@ mod tests {
 
   #[test]
   fn only_identical_post_hook_code_survives_the_next_build() {
+    check_reuse(&options());
+  }
+
+  #[test]
+  fn dce_only_reuses_identical_post_hook_code() {
+    let mut options = options();
+    options.minify = RawMinifyOptions::DeadCodeEliminationOnly.normalize(&options);
+    check_reuse(&options);
+  }
+
+  fn check_reuse(options: &NormalizedBundlerOptions) {
     let mut chunks = MinifiedChunks::default();
-    let options = options();
     let code = format!("console.log('{}');", "a".repeat(MIN_CHUNK_SIZE));
-    let first = minifier(&options, &mut chunks);
+    let first = minifier(options, &mut chunks);
     let run = |m: &ChunkMinifier, name: &str, code: &str, keep| {
       m.minify(code.to_owned(), None, name, keep).unwrap().0
     };
@@ -106,7 +116,7 @@ mod tests {
     first.finish(Some(&mut chunks));
     let saved = chunks.by_filename.clone();
 
-    let second = minifier(&options, &mut chunks);
+    let second = minifier(options, &mut chunks);
     assert_eq!(run(&second, "same.js", &code, false), result);
     assert_ne!(run(&second, "changed.js", &code.replace('a', "b"), false), result);
     run(&second, "keep.js", &code, true);
@@ -121,6 +131,16 @@ mod tests {
     assert!(!Arc::ptr_eq(&saved["keep.js"], &current["keep.js"]));
     assert!(!Arc::ptr_eq(&saved["same.js"], &current["new.js"]));
     assert!(!current.contains_key("removed.js"));
+
+    // Removed inputs can be freed after one rebuild. Reused inputs live only
+    // as long as the watch task that owns the current set.
+    let removed = Arc::downgrade(&saved["removed.js"]);
+    let reused = Arc::downgrade(&saved["same.js"]);
+    drop(saved);
+    assert!(removed.upgrade().is_none());
+    assert!(reused.upgrade().is_some());
+    drop(chunks);
+    assert!(reused.upgrade().is_none());
   }
 
   #[test]
