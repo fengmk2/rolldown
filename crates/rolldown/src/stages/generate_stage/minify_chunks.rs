@@ -14,7 +14,10 @@ use rolldown_utils::rayon::current_num_threads;
 
 use crate::type_alias::IndexInstantiatedChunks;
 
-use super::GenerateStage;
+use super::{
+  GenerateStage, MinifiedChunks,
+  watch_minify_cache::{MIN_CHUNK_SIZE, WatchMinifyCache},
+};
 
 /// Everything needed to minify ECMAScript chunks, computed once per build. It owns its options,
 /// so `render_chunks` can hand each chunk to the rayon pool as soon as its `renderChunk` hooks
@@ -26,6 +29,7 @@ pub struct ChunkMinifier {
   source_type: SourceType,
   allocator_pool: AllocatorPool,
   property_mangle_cache: OnceLock<ManglePropertyCache>,
+  watch_cache: Option<Box<WatchMinifyCache>>,
 }
 
 impl ChunkMinifier {
@@ -34,6 +38,7 @@ impl ChunkMinifier {
     options: &NormalizedBundlerOptions,
     chunks: &IndexInstantiatedChunks,
     diagnostics: &mut Diagnostics,
+    previous: Option<&mut MinifiedChunks>,
   ) -> BuildResult<Option<Self>> {
     let Some((compress, minify_options, remove_whitespace, ascii_only, legal_comments)) =
       chunk_minify_options(&options.minify)
@@ -73,6 +78,10 @@ impl ChunkMinifier {
       },
       ..CodegenOptions::default()
     };
+    // Property mangling also produces a cache that the caller must receive.
+    let watch_cache = previous
+      .filter(|_| compress && minify_options.mangle_properties.is_none())
+      .map(|chunks| Box::new(WatchMinifyCache::new(chunks)));
     Ok(Some(Self {
       compress,
       minify_options: minify_options.clone(),
@@ -80,6 +89,7 @@ impl ChunkMinifier {
       source_type: options.format.source_type().with_jsx(true),
       allocator_pool: AllocatorPool::new(current_num_threads()),
       property_mangle_cache: OnceLock::new(),
+      watch_cache,
     }))
   }
 
@@ -98,6 +108,10 @@ impl ChunkMinifier {
     keep_imports: bool,
   ) -> BuildResult<(String, Option<SourceMap>)> {
     let has_map = map.is_some();
+    let cache = self.watch_cache.as_ref().filter(|_| !has_map && content.len() >= MIN_CHUNK_SIZE);
+    if let Some(hit) = cache.and_then(|cache| cache.reuse(filename, &content, keep_imports)) {
+      return Ok((hit, None));
+    }
     let allocator_guard = self.allocator_pool.get();
     let mut minify_options = self.minify_options.clone();
     if keep_imports && let Some(compress) = &mut minify_options.compress {
@@ -123,9 +137,13 @@ impl ChunkMinifier {
       });
       (minified_content, detached, chunk_property_mangle_cache)
     };
-    // Release the Oxc AST arena and unminified chunk string before sourcemap composition allocates.
+    // Release the Oxc arena before copying the output or composing sourcemaps.
     drop(allocator_guard);
-    drop(content);
+    if let Some(cache) = cache {
+      cache.store(filename, content, &minified_content, keep_imports);
+    } else {
+      drop(content);
+    }
 
     if let Some(cache) = chunk_property_mangle_cache {
       self
@@ -139,7 +157,13 @@ impl ChunkMinifier {
     Ok((minified_content, collapsed_map))
   }
 
-  pub fn into_mangle_cache(self) -> Option<BTreeMap<String, Option<String>>> {
+  pub fn finish(
+    self,
+    next: Option<&mut MinifiedChunks>,
+  ) -> Option<BTreeMap<String, Option<String>>> {
+    if let (Some(next), Some(cache)) = (next, self.watch_cache) {
+      *next = cache.finish();
+    }
     self.property_mangle_cache.into_inner().map(|cache| {
       cache
         .into_iter()

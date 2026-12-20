@@ -20,6 +20,7 @@ Bundler (long-lived)
   │     ├── module_infos_for_incremental_build     ─┐
   │     └── transform_dependencies_for_incremental_build ─┤ shared via Arc with PluginDriver
   │
+  ├── MinifiedChunks (watch only, moves in/out of Bundle per build)
   ├── ScanStageCache (moves in/out of Bundle per build)
   │     ├── snapshot (NormalizedScanStageOutput)
   │     ├── module_id_to_idx

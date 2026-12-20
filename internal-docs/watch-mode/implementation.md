@@ -406,6 +406,28 @@ The watcher uses `Bundler::with_cached_bundle_experimental()` to get `&mut Bundl
 
 This matches the legacy watcher's approach (`with_cached_bundle`), where `watch_files()` was called between scan and write phases.
 
+### Minifying unchanged chunks
+
+Each `WatchTask` enables a private minification cache on its `Bundler`. The task
+keeps the same output options across rebuilds. Each rebuild still scans, links,
+renders and calls the plugins. Only the ECMAScript minifier can skip work.
+
+After the last `renderChunk` hook, a Rayon job looks up the preliminary filename
+and compares the full code and the flag that preserves import bindings. The code
+still contains the hash placeholders. A change to a dependency can leave that
+input unchanged while changing the final import path. `augmentChunkHash` and
+final hash substitution therefore still run on a hit.
+
+Source maps and property mangling need additional results, so they bypass the
+cache. Jobs read the previous set without locking and add successful results to
+a separate set. The new set replaces the old one after the jobs and hash hooks
+finish. A failed render can discard the set safely. No in-flight job can publish
+into a later build.
+
+Inputs under 4 KiB bypass the cache. Each set retains up to 64 MiB of filename,
+input and output strings. During a rebuild the two sets share unchanged entries.
+The task drops the cache on shutdown.
+
 ### Missing File Recovery
 
 When an import resolves to a non-existent file, the build errors. Watch mode relies on the resolver cache being cleared before each rebuild (`bundler.clear_resolver_cache()`). The expected recovery workflow is: create the missing file, then manually edit a watched file (e.g. noop edit to the importer) to trigger a rebuild. The resolver re-evaluates the import with a fresh cache and succeeds. This matches Rollup's behavior — Rollup only watches successfully loaded modules.

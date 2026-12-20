@@ -149,11 +149,13 @@ mod render_chunk_to_assets;
 mod resolve_file_urls;
 mod runtime_module_sweep;
 mod simulated_facade_inclusion;
+mod watch_minify_cache;
 
 pub use compute_wrapped_esm_init_metadata::{FinalEsmInitMetadata, Sealed};
 pub use inline_common_chunks::{
   CarriedRender, FileInlineNames, InlineCommonChunksState, InlineReader,
 };
+pub use watch_minify_cache::MinifiedChunks;
 
 pub struct GenerateStage<'a> {
   link_output: &'a mut LinkStageOutput,
@@ -175,6 +177,7 @@ pub struct GenerateStage<'a> {
   hoisted_keep_names: FxHashMap<ModuleIdx, Vec<(CompactStr, CompactStr)>>,
   /// `Some` in dev mode.
   dev_rows: Option<&'a DevRowsView>,
+  watch_minify_cache: Option<&'a mut MinifiedChunks>,
 }
 
 impl<'a> GenerateStage<'a> {
@@ -184,6 +187,7 @@ impl<'a> GenerateStage<'a> {
     options: &'a SharedOptions,
     plugin_driver: &'a SharedPluginDriver,
     dev_rows: Option<&'a DevRowsView>,
+    watch_minify_cache: Option<&'a mut MinifiedChunks>,
   ) -> Self {
     Self {
       link_output,
@@ -195,6 +199,7 @@ impl<'a> GenerateStage<'a> {
       inline_renders: FxHashMap::default(),
       hoisted_keep_names: FxHashMap::default(),
       dev_rows,
+      watch_minify_cache,
     }
   }
 

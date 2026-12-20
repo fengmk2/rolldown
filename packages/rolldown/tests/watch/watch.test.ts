@@ -2093,6 +2093,59 @@ test.concurrent(
   },
 );
 
+test.concurrent(
+  'watch minification reuses code before hash substitution and after renderChunk',
+  { retry: TEST_RETRY, timeout: TEST_TIMEOUT },
+  async ({ task, expect, onTestFinished }) => {
+    const { dir } = createTestWithMultiFiles('watch-minify', task.result?.retryCount ?? 0, {
+      // Keep the entry large enough to cache. Only the lazy import's final hash changes.
+      'main.js': `console.log('${'x'.repeat(8192)}', () => import('./child.js'))`,
+      'child.js': 'console.log(1)',
+      'label.txt': 'before',
+    });
+    const label = path.join(dir, 'label.txt');
+    const dist = path.join(dir, 'dist');
+    const entry = () => fs.readFileSync(path.join(dist, 'main.js'), 'utf8');
+    const watcher = watch({
+      cwd: dir,
+      input: './main.js',
+      output: { dir: dist, minify: true, chunkFileNames: 'child-[hash].js' },
+      plugins: [
+        {
+          name: 'append-label',
+          buildStart() {
+            this.addWatchFile(label);
+          },
+          renderChunk(code, chunk) {
+            if (chunk.isEntry) {
+              return `${code}\nconsole.log('${fs.readFileSync(label, 'utf8')}');`;
+            }
+          },
+        },
+      ],
+    });
+    onTestFinished(async () => {
+      await watcher.close();
+      if (!process.env.CI) fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    await waitBuildFinished(watcher);
+    const first = entry();
+    expect(first).toContain('before');
+    await editFile(path.join(dir, 'child.js'), 'console.log(2)');
+    await waitBuildFinished(watcher);
+    const second = entry();
+    const child = second.match(/child-[\w-]+\.js/)![0];
+    expect(first).not.toContain(child);
+    expect(fs.readFileSync(path.join(dist, child), 'utf8')).toContain('console.log(2)');
+
+    // Same filename and length, different code from the plugin.
+    await editFile(label, 'second');
+    await waitBuildFinished(watcher);
+    expect(entry()).toBe(second.replace('before', 'second'));
+  },
+);
+
 // The `watch` wrapper above forces polling, so this is the only test in this file on the
 // native backend. It checks the output, not the event kind, because macOS FSEvents may
 // report an in-place write as `create`.

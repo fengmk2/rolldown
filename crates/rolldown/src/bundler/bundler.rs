@@ -17,6 +17,8 @@ pub struct Bundler {
   pub(super) bundle_factory: BundleFactory,
   #[cfg_attr(not(feature = "experimental"), allow(dead_code))]
   pub(super) cache: ScanStageCache,
+  #[cfg(feature = "experimental")]
+  pub(super) watch_minify_cache: Option<Box<crate::stages::generate_stage::MinifiedChunks>>,
   /// An HMR update has two stages:
   ///
   /// 1. Refetch the changed modules.
@@ -80,6 +82,8 @@ impl Bundler {
       bundle_factory,
       session: rolldown_devtools::Session::dummy(),
       cache: ScanStageCache::default(),
+      #[cfg(feature = "experimental")]
+      watch_minify_cache: None,
       lost_hmr_update: false,
       hmr_merged_modules: rustc_hash::FxHashMap::default(),
       hmr_resend_modules: rustc_hash::FxHashMap::default(),
